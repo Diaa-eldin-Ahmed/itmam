@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no"
+    />
+    <meta name="theme-color" content="#FFFFFF" id="meta-theme-color" />
+    <meta name="description" content="إتمام — رفيقتكِ الهادئة لقضاء الصلوات والصيام بخصوصية تامة دون إنترنت" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <title>إتمام</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('itmam-theme') || 'light';
+          var isDark =
+            t === 'dark' ||
+            (t === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+          var m = document.getElementById('meta-theme-color');
+          if (m) m.setAttribute('content', isDark ? '#221B26' : '#FFFFFF');
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
