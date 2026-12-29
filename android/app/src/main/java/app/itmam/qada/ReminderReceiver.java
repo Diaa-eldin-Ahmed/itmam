@@ -24,10 +24,10 @@ public class ReminderReceiver extends BroadcastReceiver {
         int notifId = intent.getIntExtra(EXTRA_ID, 3001);
 
         if (title == null || title.isEmpty()) {
-            title = "إتمام • وقفة هادئة";
+            title = "إتمام • تذكير لطيف";
         }
         if (body == null || body.isEmpty()) {
-            body = "دقيقة لوردكِ اليومي في سكينة.";
+            body = "تذكير بقضاء ما تبقّى عليكِ في سكينة.";
         }
 
         Intent launchIntent = new Intent(context, MainActivity.class);

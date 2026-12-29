@@ -122,17 +122,20 @@ export function SettingsView({
         {settings.focusMode !== 'fasts' && (
           <div class="settings-row">
             <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-              <span style={{ fontSize: '14.5px', fontWeight: 500 }}>تذكير يومي للصلوات</span>
+              <span style={{ fontSize: '14.5px', fontWeight: 500 }}>تذكير بالصلوات الفائتة</span>
+              <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                يعمل فقط عند وجود صلوات فائتة متبقية
+              </span>
               {settings.reminderDailyEnabled && (
                 <input
                   type="time"
                   class="time-input"
-                  style={{ height: '32px', width: '112px' }}
+                  style={{ height: '32px', width: '112px', marginTop: '4px' }}
                   value={settings.reminderDailyTime}
                   onInput={(e) =>
                     onUpdateSettings({ reminderDailyTime: (e.currentTarget as HTMLInputElement).value })
                   }
-                  aria-label="وقت تذكير الصلوات"
+                  aria-label="وقت تذكير الصلوات الفائتة"
                 />
               )}
             </div>
@@ -140,7 +143,7 @@ export function SettingsView({
               type="button"
               role="switch"
               aria-checked={settings.reminderDailyEnabled}
-              aria-label="تذكير يومي للصلوات"
+              aria-label="تذكير بالصلوات الفائتة"
               class={`switch ${settings.reminderDailyEnabled ? 'on' : ''}`}
               onClick={() => onUpdateSettings({ reminderDailyEnabled: !settings.reminderDailyEnabled })}
             />

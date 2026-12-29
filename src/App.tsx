@@ -143,9 +143,16 @@ export function App() {
     return () => document.removeEventListener('visibilitychange', check);
   }, []);
 
+  const prayerSummary = useMemo(
+    () => computePrayerSummary(prayerEvents, settings.includeWitr, todayKey),
+    [prayerEvents, settings.includeWitr, todayKey]
+  );
+
+  const fastingSummary = useMemo(() => computeFastingSummary(fastingEvents), [fastingEvents]);
+
   useEffect(() => {
     if (loading || !settings.onboardingDone) return;
-    void syncScheduledReminders(settings);
+    void syncScheduledReminders(settings, prayerSummary.totalRemainingPrayers);
   }, [
     loading,
     settings.onboardingDone,
@@ -154,7 +161,8 @@ export function App() {
     settings.reminderDailyTime,
     settings.reminderFastEnabled,
     settings.reminderFastTime,
-    settings.reminderFastWeekdays
+    settings.reminderFastWeekdays,
+    prayerSummary.totalRemainingPrayers
   ]);
 
   const showToast = (message: string, onUndo?: () => void) => {
@@ -214,13 +222,6 @@ export function App() {
       if (handle) void handle.remove();
     };
   }, []);
-
-  const prayerSummary = useMemo(
-    () => computePrayerSummary(prayerEvents, settings.includeWitr, todayKey),
-    [prayerEvents, settings.includeWitr, todayKey]
-  );
-
-  const fastingSummary = useMemo(() => computeFastingSummary(fastingEvents), [fastingEvents]);
 
   const handleUpdateSettings = async (patch: Partial<AppSettings>) => {
     const next: AppSettings = { ...settings, ...patch, id: 'app' };
@@ -479,8 +480,8 @@ export function App() {
         <div class="notif-preview-toast" role="status">
           <BrandEmblem size={26} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <strong style={{ fontSize: '13px' }}>إتمام • وقفة هادئة</strong>
-            <span style={{ fontSize: '12px', color: 'var(--muted)' }}>دقيقة لوردكِ اليومي في سكينة.</span>
+            <strong style={{ fontSize: '13px' }}>إتمام • تذكير لطيف</strong>
+            <span style={{ fontSize: '12px', color: 'var(--muted)' }}>تذكير بقضاء ما تبقّى عليكِ في سكينة.</span>
           </div>
         </div>
       )}
@@ -519,7 +520,7 @@ export function App() {
                 void requestReminderPermission().then((ok) => {
                   setNotifGranted(ok);
                   if (ok) {
-                    void syncScheduledReminders(settings);
+                    void syncScheduledReminders(settings, prayerSummary.totalRemainingPrayers);
                     showToast('تم تفعيل التذكيرات الهادئة');
                   }
                 });

@@ -53,20 +53,28 @@ export async function requestReminderPermission(): Promise<boolean> {
   }
 }
 
-export async function syncScheduledReminders(settings: AppSettings): Promise<number> {
+export async function syncScheduledReminders(
+  settings: AppSettings,
+  remainingMissedPrayers: number
+): Promise<number> {
   if (!Capacitor.isNativePlatform()) return 0;
 
   const items: ReminderItemPayload[] = [];
 
-  // Strictly discreet lock-screen wording — zero counts or sensitive labels
-  if (settings.reminderDailyEnabled && settings.focusMode !== 'fasts') {
+  // Strictly discreet lock-screen wording — zero counts or sensitive labels.
+  // Only schedule prayer reminder when there are actually missed prayers remaining.
+  if (
+    settings.reminderDailyEnabled &&
+    settings.focusMode !== 'fasts' &&
+    remainingMissedPrayers > 0
+  ) {
     const hm = parseHourMinute(settings.reminderDailyTime) ?? { hour: 20, minute: 30 };
     items.push({
       hour: hm.hour,
       minute: hm.minute,
       weekday: -1,
-      title: 'إتمام • وقفة هادئة',
-      body: 'دقيقة لوردكِ اليومي في سكينة.'
+      title: 'إتمام • تذكير لطيف',
+      body: 'تذكير بقضاء ما تبقّى عليكِ في سكينة.'
     });
   }
 

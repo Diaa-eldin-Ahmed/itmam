@@ -37,11 +37,11 @@ function formatWeeksArabic(weeks: number): string {
 }
 
 function formatPrayersArabic(count: number): string {
-  if (count === 0) return '0';
-  if (count === 1) return 'صلاة واحدة';
-  if (count === 2) return 'صلاتان';
-  if (count >= 3 && count <= 10) return `${count} صلوات`;
-  return `${count} صلاة`;
+  if (count === 0) return 'لا توجد صلوات فائتة';
+  if (count === 1) return 'صلاة فائتة واحدة';
+  if (count === 2) return 'صلاتين فائتتين';
+  if (count >= 3 && count <= 10) return `${count} صلوات فائتة`;
+  return `${count} صلاة فائتة`;
 }
 
 export function TodayView({
@@ -67,12 +67,13 @@ export function TodayView({
 }: TodayViewProps) {
   const effectiveMode = focusMode === 'both' ? homeMode : focusMode;
   const activeKeys = prayerSummary.activeKeys;
-  const goal = activeKeys.length;
-  const doneCount = prayerSummary.todayDistinctDone;
-  const arcFill = Math.round((doneCount / goal) * ARC_FULL);
+  const owedPrayersList = activeKeys.filter((key) => prayerSummary.remainingByPrayer[key] > 0);
+  const remTotal = prayerSummary.totalRemainingPrayers;
+  const owedTotal = prayerSummary.totalOwedPrayers;
+  const doneTotal = prayerSummary.totalCompletedPrayers;
 
-  const row1 = activeKeys.slice(0, 3);
-  const row2 = activeKeys.slice(3);
+  const arcRatio = owedTotal > 0 ? Math.min(1, doneTotal / owedTotal) : 0;
+  const arcFill = Math.round(arcRatio * ARC_FULL);
 
   const fastPct =
     fastingSummary.owedDays > 0
@@ -180,7 +181,7 @@ export function TodayView({
 
       {effectiveMode === 'prayers' ? (
         <>
-          <section class="hero-surface" aria-label="ملخص صلوات اليوم">
+          <section class="hero-surface" aria-label="ملخص الصلوات الفائتة">
             <div class="arc-wrap">
               <svg width="186" height="186" viewBox="0 0 196 196" aria-hidden="true">
                 <defs>
@@ -214,107 +215,108 @@ export function TodayView({
                 />
               </svg>
               <div class="arc-center">
-                <span dir="ltr" class="arc-num tabular">
-                  {doneCount} / {goal}
+                <span class="arc-num tabular">{remTotal}</span>
+                <span class="arc-label">
+                  {remTotal === 0 ? 'فائتة متبقية' : 'صلاة فائتة متبقية'}
                 </span>
-                <span class="arc-label">صلوات اليوم</span>
               </div>
             </div>
 
             <p class="hero-summary">
-              {prayerSummary.totalRemainingPrayers === 0 && prayerSummary.totalOwedPrayers > 0 ? (
-                <span>أتممتِ صلواتكِ بحمد الله</span>
+              {remTotal === 0 && owedTotal > 0 ? (
+                <span>أتممتِ الصلوات الفائتة بحمد الله</span>
+              ) : remTotal === 0 ? (
+                <span>لا توجد صلوات فائتة مسجّلة</span>
               ) : (
                 <>
-                  المتبقي <strong class="tabular">{formatPrayersArabic(prayerSummary.totalRemainingPrayers)}</strong> • أتممتِ{' '}
-                  <strong class="tabular">{prayerSummary.totalCompletedPrayers}</strong>
+                  أتممتِ <strong class="tabular">{doneTotal}</strong> من{' '}
+                  <strong class="tabular">{formatPrayersArabic(owedTotal)}</strong>
                 </>
               )}
             </p>
           </section>
 
-          <section class="prayer-stack" aria-label="تسجيل الصلوات">
-            <div class="prayer-row-3">
-              {row1.map((key) => {
-                const count = prayerSummary.todayCountsByPrayer[key];
-                const rem = prayerSummary.remainingByPrayer[key];
-                const done = count > 0;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    class={`prayer-pill ${done ? 'done' : ''}`}
-                    onClick={() => onLogPrayer(key)}
-                  >
-                    <span>{PRAYER_LABELS[key]}</span>
-                    {rem > 0 ? (
-                      <span dir="ltr" class="prayer-plus tabular">
-                        {rem}
-                      </span>
-                    ) : done ? (
-                      <span class="prayer-badge tabular">
-                        {count > 1 ? `×${count}` : <Check size={14} strokeWidth={2.6} />}
-                      </span>
-                    ) : (
-                      <span dir="ltr" class="prayer-plus tabular">
-                        +1
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+          <section class="prayer-stack" aria-label="الصلوات الفائتة المطلوب قضاؤها">
+            {owedPrayersList.length > 0 ? (
+              <>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: owedPrayersList.length === 1 ? '1fr' : 'repeat(2, 1fr)',
+                    gap: '10px'
+                  }}
+                >
+                  {owedPrayersList.map((key) => {
+                    const rem = prayerSummary.remainingByPrayer[key];
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        class="prayer-pill"
+                        style={{ minHeight: '52px', justifyContent: 'space-between', paddingInline: '16px' }}
+                        onClick={() => onLogPrayer(key)}
+                      >
+                        <span style={{ fontWeight: 700 }}>{PRAYER_LABELS[key]}</span>
+                        <span class="prayer-plus tabular" style={{ fontSize: '12.5px' }}>
+                          {rem === 1 ? 'أتممتُها ✓' : `متبقي ${rem}`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
 
-            <div class={row2.length === 3 ? 'prayer-row-3' : 'prayer-row-2'}>
-              {row2.map((key) => {
-                const count = prayerSummary.todayCountsByPrayer[key];
-                const rem = prayerSummary.remainingByPrayer[key];
-                const done = count > 0;
-                const isSplit = row2.length === 2;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    class={`prayer-pill ${isSplit ? 'prayer-pill--split' : ''} ${done ? 'done' : ''}`}
-                    onClick={() => onLogPrayer(key)}
-                  >
-                    <span>{PRAYER_LABELS[key]}</span>
-                    {rem > 0 ? (
-                      <span dir="ltr" class="prayer-plus tabular">
-                        {rem}
-                      </span>
-                    ) : done ? (
-                      <span class="prayer-badge tabular">
-                        {count > 1 ? `×${count}` : <Check size={14} strokeWidth={2.6} />}
-                      </span>
-                    ) : (
-                      <span dir="ltr" class="prayer-plus tabular">
-                        +1
-                      </span>
-                    )}
+                {activeKeys.every((k) => prayerSummary.remainingByPrayer[k] > 0) && (
+                  <button type="button" class="cta-soft" onClick={onLogFullDay}>
+                    <span dir="ltr" class="tabular">
+                      +1
+                    </span>
+                    <span>إتمام صلاة واحدة من كل نوع ({activeKeys.length})</span>
                   </button>
-                );
-              })}
-            </div>
-
-            {activeKeys.every((k) => prayerSummary.remainingByPrayer[k] > 0) && (
-              <button type="button" class="cta-soft" onClick={onLogFullDay}>
-                <span dir="ltr" class="tabular">
-                  +1
-                </span>
-                <span>يوم كامل ({goal} صلوات)</span>
-              </button>
+                )}
+              </>
+            ) : (
+              <div
+                style={{
+                  textAlign: 'center',
+                  paddingBlock: '12px',
+                  fontSize: '13.5px',
+                  color: 'var(--muted)',
+                  lineHeight: 1.6
+                }}
+              >
+                عندما تأتيكِ أيام العذر قبل أن تصلّي صلاةً دخل وقتها،
+                <br />
+                سجّليها لتصلكِ تذكيرات هادئة بقضائها فقط.
+              </div>
             )}
-          </section>
 
-          {!activeExcuse && (
-            <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'center', paddingTop: '6px' }}>
-              <button type="button" class="ghost-pill" onClick={onOpenExcuseSheet}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '14px',
+                paddingTop: '6px',
+                flexWrap: 'wrap'
+              }}
+            >
+              <button
+                type="button"
+                class="ghost-pill"
+                style={{ color: 'var(--muted)' }}
+                onClick={onOpenBalanceSheet}
+              >
                 <Plus size={15} strokeWidth={2.1} />
-                <span>تسجيل أيام العذر</span>
+                <span>تعديل أو إضافة صلاة فائتة</span>
               </button>
+              {!activeExcuse && (
+                <button type="button" class="ghost-pill" onClick={onOpenExcuseSheet}>
+                  <Plus size={15} strokeWidth={2.1} />
+                  <span>تسجيل أيام العذر</span>
+                </button>
+              )}
             </div>
-          )}
+          </section>
         </>
       ) : (
         <>
