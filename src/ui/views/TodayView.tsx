@@ -36,6 +36,14 @@ function formatWeeksArabic(weeks: number): string {
   return `${weeks} أسبوعًا`;
 }
 
+function formatPrayersArabic(count: number): string {
+  if (count === 0) return '0';
+  if (count === 1) return 'صلاة واحدة';
+  if (count === 2) return 'صلاتان';
+  if (count >= 3 && count <= 10) return `${count} صلوات`;
+  return `${count} صلاة`;
+}
+
 export function TodayView({
   isDark,
   focusMode,
@@ -214,8 +222,14 @@ export function TodayView({
             </div>
 
             <p class="hero-summary">
-              أتممتِ <strong class="tabular">{prayerSummary.completedDays} يومًا</strong> • المتبقي{' '}
-              <strong class="tabular">{prayerSummary.remainingDays} يومًا</strong>
+              {prayerSummary.totalRemainingPrayers === 0 && prayerSummary.totalOwedPrayers > 0 ? (
+                <span>أتممتِ صلواتكِ بحمد الله</span>
+              ) : (
+                <>
+                  المتبقي <strong class="tabular">{formatPrayersArabic(prayerSummary.totalRemainingPrayers)}</strong> • أتممتِ{' '}
+                  <strong class="tabular">{prayerSummary.totalCompletedPrayers}</strong>
+                </>
+              )}
             </p>
           </section>
 
@@ -223,6 +237,7 @@ export function TodayView({
             <div class="prayer-row-3">
               {row1.map((key) => {
                 const count = prayerSummary.todayCountsByPrayer[key];
+                const rem = prayerSummary.remainingByPrayer[key];
                 const done = count > 0;
                 return (
                   <button
@@ -232,7 +247,11 @@ export function TodayView({
                     onClick={() => onLogPrayer(key)}
                   >
                     <span>{PRAYER_LABELS[key]}</span>
-                    {done ? (
+                    {rem > 0 ? (
+                      <span dir="ltr" class="prayer-plus tabular">
+                        {rem}
+                      </span>
+                    ) : done ? (
                       <span class="prayer-badge tabular">
                         {count > 1 ? `×${count}` : <Check size={14} strokeWidth={2.6} />}
                       </span>
@@ -249,6 +268,7 @@ export function TodayView({
             <div class={row2.length === 3 ? 'prayer-row-3' : 'prayer-row-2'}>
               {row2.map((key) => {
                 const count = prayerSummary.todayCountsByPrayer[key];
+                const rem = prayerSummary.remainingByPrayer[key];
                 const done = count > 0;
                 const isSplit = row2.length === 2;
                 return (
@@ -259,7 +279,11 @@ export function TodayView({
                     onClick={() => onLogPrayer(key)}
                   >
                     <span>{PRAYER_LABELS[key]}</span>
-                    {done ? (
+                    {rem > 0 ? (
+                      <span dir="ltr" class="prayer-plus tabular">
+                        {rem}
+                      </span>
+                    ) : done ? (
                       <span class="prayer-badge tabular">
                         {count > 1 ? `×${count}` : <Check size={14} strokeWidth={2.6} />}
                       </span>
@@ -273,12 +297,14 @@ export function TodayView({
               })}
             </div>
 
-            <button type="button" class="cta-soft" onClick={onLogFullDay}>
-              <span dir="ltr" class="tabular">
-                +1
-              </span>
-              <span>يوم كامل ({goal} صلوات)</span>
-            </button>
+            {activeKeys.every((k) => prayerSummary.remainingByPrayer[k] > 0) && (
+              <button type="button" class="cta-soft" onClick={onLogFullDay}>
+                <span dir="ltr" class="tabular">
+                  +1
+                </span>
+                <span>يوم كامل ({goal} صلوات)</span>
+              </button>
+            )}
           </section>
 
           {!activeExcuse && (

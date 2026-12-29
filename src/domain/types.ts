@@ -44,8 +44,17 @@ export interface ActiveExcusePeriod {
   startDayKey: string;
   totalDays: number;
   isRamadan: boolean;
-  firstDayMissedPrayer: PrayerKey | null;
+  firstDayMissedPrayers?: PrayerKey[];
+  /** @deprecated Legacy single-prayer field kept for backward compatibility */
+  firstDayMissedPrayer?: PrayerKey | null;
   createdAt: string;
+}
+
+export function getExcuseMissedPrayers(period: ActiveExcusePeriod): PrayerKey[] {
+  if (Array.isArray(period.firstDayMissedPrayers)) {
+    return period.firstDayMissedPrayers;
+  }
+  return period.firstDayMissedPrayer ? [period.firstDayMissedPrayer] : [];
 }
 
 export interface AppSettings {

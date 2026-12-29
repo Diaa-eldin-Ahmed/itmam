@@ -9,7 +9,12 @@ import {
   getExcuseProgress,
   getLocalDayKey
 } from '../src/domain/ledger';
-import { createDefaultSettings, type FastingEvent, type PrayerEvent } from '../src/domain/types';
+import {
+  createDefaultSettings,
+  getExcuseMissedPrayers,
+  type FastingEvent,
+  type PrayerEvent
+} from '../src/domain/types';
 
 describe('estimatePrayerDays', () => {
   it('returns raw days when period is under 1 month or deduction is off', () => {
@@ -122,6 +127,30 @@ describe('computeFastingSummary & getExcuseProgress', () => {
     expect(getExcuseProgress(period, '2026-12-25')).toEqual({ currentDay: 1, isLastOrPast: false });
     expect(getExcuseProgress(period, '2026-12-29')).toEqual({ currentDay: 5, isLastOrPast: true });
     expect(getExcuseProgress(period, '2026-12-31')).toEqual({ currentDay: 5, isLastOrPast: true });
+  });
+
+  it('normalizes multi-prayer and legacy single-prayer excuse periods', () => {
+    expect(
+      getExcuseMissedPrayers({
+        id: 'ex2',
+        startDayKey: '2026-12-25',
+        totalDays: 5,
+        isRamadan: false,
+        firstDayMissedPrayers: ['dhuhr', 'asr'],
+        createdAt: '2026-12-25T08:00:00Z'
+      })
+    ).toEqual(['dhuhr', 'asr']);
+
+    expect(
+      getExcuseMissedPrayers({
+        id: 'ex3',
+        startDayKey: '2026-12-25',
+        totalDays: 5,
+        isRamadan: false,
+        firstDayMissedPrayer: 'maghrib',
+        createdAt: '2026-12-25T08:00:00Z'
+      })
+    ).toEqual(['maghrib']);
   });
 });
 

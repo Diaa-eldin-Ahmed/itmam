@@ -1,26 +1,21 @@
 import { useState } from 'preact/hooks';
 import { ArrowRight, Check, Minus, Plus } from 'lucide-preact';
-import { estimatePrayerDays } from '../../domain/ledger';
-import type { FocusMode } from '../../domain/types';
+import { getActivePrayers } from '../../domain/ledger';
+import { PRAYER_LABELS, type FocusMode, type PrayerKey } from '../../domain/types';
 import { BrandEmblem } from '../components/BrandEmblem';
 
 interface OnboardingViewProps {
   step: 1 | 2;
   focusMode: FocusMode;
+  includeWitr: boolean;
   onStepChange: (step: 1 | 2) => void;
   onFocusModeChange: (mode: FocusMode) => void;
-  onComplete: (payload: { focusMode: FocusMode; prayerDays: number; fastingDays: number }) => void;
+  onComplete: (payload: {
+    focusMode: FocusMode;
+    prayerCounts: Partial<Record<PrayerKey, number>>;
+    fastingDays: number;
+  }) => void;
 }
-
-const DURATION_PRESETS = [
-  { id: 'week', label: 'أسبوع', months: 0.23, raw: 7 },
-  { id: 'month', label: 'شهر', months: 1, raw: 30 },
-  { id: 'two', label: 'شهرين', months: 2, raw: 60 },
-  { id: 'year', label: 'سنة', months: 12, raw: 365 },
-  { id: 'custom', label: 'رقم آخر', months: 0, raw: 45 }
-] as const;
-
-type DurationId = (typeof DURATION_PRESETS)[number]['id'];
 
 const FOCUS_OPTIONS: { id: FocusMode; label: string }[] = [
   { id: 'both', label: 'الصلوات والصيام معًا' },
@@ -28,24 +23,35 @@ const FOCUS_OPTIONS: { id: FocusMode; label: string }[] = [
   { id: 'fasts', label: 'الصيام فقط' }
 ];
 
+function formatPrayerTotalArabic(count: number): string {
+  if (count === 0) return 'لا توجد صلوات محددة';
+  if (count === 1) return 'صلاة واحدة';
+  if (count === 2) return 'صلاتان';
+  if (count >= 3 && count <= 10) return `${count} صلوات`;
+  return `${count} صلاة`;
+}
+
 export function OnboardingView({
   step,
   focusMode,
+  includeWitr,
   onStepChange,
   onFocusModeChange,
   onComplete
 }: OnboardingViewProps) {
-  const [durId, setDurId] = useState<DurationId>('two');
-  const [customDays, setCustomDays] = useState(45);
-  const [deductExcuse, setDeductExcuse] = useState(true);
-  const [ramadanDays, setRamadanDays] = useState(7);
+  const activePrayers = getActivePrayers(includeWitr);
+  const [prayerCounts, setPrayerCounts] = useState<Partial<Record<PrayerKey, number>>>({});
+  const [ramadanDays, setRamadanDays] = useState(0);
   const [showCustomRamadan, setShowCustomRamadan] = useState(false);
 
-  const selectedPreset = DURATION_PRESETS.find((d) => d.id === durId) ?? DURATION_PRESETS[2];
-  const prayerDays =
-    durId === 'custom'
-      ? Math.max(0, customDays)
-      : estimatePrayerDays(selectedPreset.months, selectedPreset.raw, deductExcuse, 6);
+  const totalPrayers = activePrayers.reduce((sum, key) => sum + (prayerCounts[key] ?? 0), 0);
+
+  const adjustPrayer = (key: PrayerKey, delta: number) => {
+    setPrayerCounts((prev) => {
+      const nextVal = Math.max(0, Math.min(999, (prev[key] ?? 0) + delta));
+      return { ...prev, [key]: nextVal };
+    });
+  };
 
   if (step === 1) {
     return (
@@ -102,7 +108,7 @@ export function OnboardingView({
   }
 
   return (
-    <main class="screen-body screen-body--no-nav" style={{ gap: '22px' }}>
+    <main class="screen-body screen-body--no-nav" style={{ gap: '18px' }}>
       <div class="top-bar">
         <button type="button" class="icon-btn" style={{ color: 'var(--text)' }} onClick={() => onStepChange(1)} aria-label="رجوع">
           <ArrowRight size={19} strokeWidth={2} />
@@ -111,99 +117,100 @@ export function OnboardingView({
         <button
           type="button"
           style={{ fontSize: '13px', fontWeight: 600, color: 'var(--muted)', minHeight: '44px', paddingInline: '6px' }}
-          onClick={() => onComplete({ focusMode, prayerDays: 0, fastingDays: 0 })}
+          onClick={() => onComplete({ focusMode, prayerCounts: {}, fastingDays: 0 })}
         >
           تخطّي
         </button>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
         <h1 class="page-title">ابدئي بأرقامكِ</h1>
-        <p class="page-subtitle">اختيار سريع ويمكنكِ تعديله في أي وقت</p>
+        <p class="page-subtitle">حدّدي فقط ما عليكِ قضاؤه — ويمكنكِ تعديله في أي وقت</p>
       </div>
 
       {focusMode !== 'fasts' && (
-        <section style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <h2 style={{ fontSize: '15.5px', fontWeight: 700 }}>الصلوات الفائتة</h2>
-
-          <div class="dur-row">
-            {DURATION_PRESETS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                class={`dur-pill ${p.id === 'custom' ? 'wide' : ''} ${durId === p.id ? 'active' : ''}`}
-                onClick={() => setDurId(p.id)}
-              >
-                {p.label}
-              </button>
-            ))}
+        <section style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            <h2 style={{ fontSize: '15.5px', fontWeight: 700 }}>الصلوات الفائتة</h2>
+            <p style={{ fontSize: '12px', color: 'var(--muted)' }}>
+              اختاري الصلوات التي ستصلّينها فقط (أيام العذر لا تُقضى صلواتها)
+            </p>
           </div>
 
-          {durId === 'custom' ? (
-            <div class="settings-row" style={{ paddingBlock: '4px' }}>
-              <span style={{ fontSize: '14px', fontWeight: 500 }}>عدد الأيام</span>
-              <div class="stepper">
-                <button
-                  type="button"
-                  class="step-btn"
-                  onClick={() => setCustomDays((v) => Math.max(0, v - 5))}
-                  aria-label="إنقاص 5 أيام"
-                >
-                  <Minus size={15} strokeWidth={2.2} />
-                </button>
-                <input
-                  type="number"
-                  min={0}
-                  max={9999}
-                  value={customDays}
-                  class="time-input tabular"
-                  style={{ width: '68px', textAlign: 'center', fontWeight: 700 }}
-                  onInput={(e) => {
-                    const val = Number((e.currentTarget as HTMLInputElement).value);
-                    if (!Number.isNaN(val) && val >= 0) setCustomDays(Math.min(9999, Math.round(val)));
+          <div
+            style={{
+              border: '1px solid var(--border)',
+              borderRadius: '18px',
+              paddingInline: '14px',
+              background: 'var(--surface)'
+            }}
+          >
+            {activePrayers.map((key, idx) => {
+              const count = prayerCounts[key] ?? 0;
+              const isLast = idx === activePrayers.length - 1;
+              return (
+                <div
+                  key={key}
+                  class="settings-row"
+                  style={{
+                    minHeight: '50px',
+                    paddingBlock: '7px',
+                    borderBottom: isLast ? 'none' : '1px solid var(--border)'
                   }}
-                  aria-label="عدد أيام الصلاة"
-                />
-                <button
-                  type="button"
-                  class="step-btn"
-                  onClick={() => setCustomDays((v) => Math.min(9999, v + 5))}
-                  aria-label="زيادة 5 أيام"
                 >
-                  <Plus size={15} strokeWidth={2.2} />
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div class="settings-row" style={{ paddingBlock: '2px' }}>
-              <div>
-                <div style={{ fontSize: '13.5px', fontWeight: 600 }}>خصم أيام العذر الشهري</div>
-                <div style={{ fontSize: '12px', color: 'var(--muted)' }}>6 أيام في كل شهر</div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={deductExcuse}
-                aria-label="خصم أيام العذر الشهري"
-                class={`switch ${deductExcuse ? 'on' : ''}`}
-                onClick={() => setDeductExcuse((v) => !v)}
-              />
-            </div>
-          )}
+                  <span style={{ fontSize: '14.5px', fontWeight: count > 0 ? 700 : 500, color: count > 0 ? 'var(--text)' : 'var(--muted)' }}>
+                    {PRAYER_LABELS[key]}
+                  </span>
+                  <div class="stepper">
+                    <button
+                      type="button"
+                      class="step-btn"
+                      disabled={count === 0}
+                      style={{ opacity: count === 0 ? 0.45 : 1 }}
+                      onClick={() => adjustPrayer(key, -1)}
+                      aria-label={`إنقاص ${PRAYER_LABELS[key]}`}
+                    >
+                      <Minus size={14} strokeWidth={2.2} />
+                    </button>
+                    <span
+                      class="tabular"
+                      style={{
+                        minWidth: '28px',
+                        textAlign: 'center',
+                        fontSize: '14.5px',
+                        fontWeight: 700,
+                        color: count > 0 ? 'var(--primary)' : 'var(--muted)'
+                      }}
+                    >
+                      {count}
+                    </span>
+                    <button
+                      type="button"
+                      class="step-btn"
+                      onClick={() => adjustPrayer(key, 1)}
+                      aria-label={`زيادة ${PRAYER_LABELS[key]}`}
+                    >
+                      <Plus size={14} strokeWidth={2.2} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
 
           <div
             style={{
               background: 'var(--tint)',
-              borderRadius: '16px',
-              padding: '13px 16px',
+              borderRadius: '14px',
+              padding: '10px 14px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between'
             }}
           >
-            <span style={{ fontSize: '13px', color: 'var(--muted)' }}>الرصيد المبدئي</span>
-            <strong class="tabular" style={{ fontSize: '16px', color: 'var(--primary)' }}>
-              {prayerDays} يوم صلاة
+            <span style={{ fontSize: '12.5px', color: 'var(--muted)' }}>إجمالي الصلوات</span>
+            <strong class="tabular" style={{ fontSize: '14.5px', color: 'var(--primary)' }}>
+              {formatPrayerTotalArabic(totalPrayers)}
             </strong>
           </div>
         </section>
@@ -212,8 +219,11 @@ export function OnboardingView({
       {focusMode === 'both' && <div class="divider" />}
 
       {focusMode !== 'prayers' && (
-        <section style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <h2 style={{ fontSize: '15.5px', fontWeight: 700 }}>أيام صيام رمضان</h2>
+        <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            <h2 style={{ fontSize: '15.5px', fontWeight: 700 }}>أيام الصيام الفائتة</h2>
+            <p style={{ fontSize: '12px', color: 'var(--muted)' }}>حدّدي أيام الصيام التي ستقضينها فقط</p>
+          </div>
 
           <div class="ramadan-grid">
             {[0, 5, 6, 7, 8].map((n) => (
@@ -239,7 +249,7 @@ export function OnboardingView({
             </button>
           </div>
 
-          {showCustomRamadan ? (
+          {showCustomRamadan && (
             <div class="settings-row">
               <span style={{ fontSize: '13.5px', color: 'var(--muted)' }}>عدد أيام الصيام</span>
               <div class="stepper">
@@ -264,17 +274,15 @@ export function OnboardingView({
                 </button>
               </div>
             </div>
-          ) : (
-            <span style={{ fontSize: '12.5px', color: 'var(--muted)' }}>أيام متبقية من رمضان الأخير</span>
           )}
         </section>
       )}
 
-      <div style={{ marginTop: 'auto', paddingTop: '10px' }}>
+      <div style={{ marginTop: 'auto', paddingTop: '8px' }}>
         <button
           type="button"
           class="cta-primary"
-          onClick={() => onComplete({ focusMode, prayerDays, fastingDays: ramadanDays })}
+          onClick={() => onComplete({ focusMode, prayerCounts, fastingDays: ramadanDays })}
         >
           ابدئي الآن
         </button>

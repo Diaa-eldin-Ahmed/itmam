@@ -1,6 +1,5 @@
 import { mergeEventsById } from '../domain/backup';
 import {
-  buildInitialPrayerCounts,
   computeFastingSummary,
   computePrayerSummary,
   getLocalDayKey
@@ -8,6 +7,7 @@ import {
 import {
   createDefaultSettings,
   createId,
+  getExcuseMissedPrayers,
   type AppSettings,
   type BackupEnvelope,
   type FastingEvent,
@@ -81,18 +81,19 @@ export async function deleteFastingEvent(id: string): Promise<void> {
   await db.delete('fastingEvents', id);
 }
 
-export async function adjustPrayerBalance(
-  targetRemainingDays: number,
+export async function adjustPrayerCounts(
+  targetRemainingByPrayer: Partial<Record<PrayerKey, number>>,
   includeWitr: boolean
 ): Promise<PrayerEvent | null> {
   const data = await loadAllData();
   const todayKey = getLocalDayKey();
   const summary = computePrayerSummary(data.prayerEvents, includeWitr, todayKey);
-  const safeTarget = Math.max(0, Math.round(targetRemainingDays));
   const counts: Partial<Record<PrayerKey, number>> = {};
   let hasDiff = false;
 
   for (const key of summary.activeKeys) {
+    const rawTarget = targetRemainingByPrayer[key] ?? summary.remainingByPrayer[key];
+    const safeTarget = Math.max(0, Math.round(rawTarget));
     const diff = safeTarget - summary.remainingByPrayer[key];
     if (diff !== 0) {
       counts[key] = diff;
@@ -108,7 +109,7 @@ export async function adjustPrayerBalance(
     occurredAt: new Date().toISOString(),
     dayKey: todayKey,
     counts,
-    note: `تعديل الرصيد إلى ${safeTarget} يوم`
+    note: 'تعديل رصيد الصلوات'
   };
   await addPrayerEvent(ev);
   return ev;
@@ -136,7 +137,7 @@ export async function adjustFastingBalance(
 }
 
 export async function initializeBalances(
-  prayerDays: number,
+  prayerCounts: Partial<Record<PrayerKey, number>>,
   fastingDays: number,
   settings: AppSettings
 ): Promise<void> {
@@ -145,13 +146,23 @@ export async function initializeBalances(
   const dayKey = getLocalDayKey();
   const tx = db.transaction(['prayerEvents', 'fastingEvents', 'settings'], 'readwrite');
 
-  if (settings.focusMode !== 'fasts' && prayerDays > 0) {
+  const cleanedCounts: Partial<Record<PrayerKey, number>> = {};
+  let hasPrayers = false;
+  for (const [k, v] of Object.entries(prayerCounts) as [PrayerKey, number | undefined][]) {
+    const safe = Math.max(0, Math.round(v ?? 0));
+    if (safe > 0) {
+      cleanedCounts[k] = safe;
+      hasPrayers = true;
+    }
+  }
+
+  if (settings.focusMode !== 'fasts' && hasPrayers) {
     const ev: PrayerEvent = {
       id: createId('pinit'),
       kind: 'initial',
       occurredAt: nowIso,
       dayKey,
-      counts: buildInitialPrayerCounts(prayerDays, settings.includeWitr),
+      counts: cleanedCounts,
       note: 'الرصيد المبدئي للصلوات'
     };
     await tx.objectStore('prayerEvents').put(ev);
@@ -201,14 +212,19 @@ export async function completeExcusePeriod(settings: AppSettings): Promise<{
     createdFastingId = ev.id;
   }
 
-  if (period.firstDayMissedPrayer) {
+  const missedPrayers = getExcuseMissedPrayers(period);
+  if (missedPrayers.length > 0) {
+    const counts: Partial<Record<PrayerKey, number>> = {};
+    for (const key of missedPrayers) {
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
     const ev: PrayerEvent = {
       id: createId('pexc'),
       kind: 'missed',
       occurredAt: nowIso,
       dayKey,
-      counts: { [period.firstDayMissedPrayer]: 1 },
-      note: 'أول صلاة قبل بداية العذر'
+      counts,
+      note: missedPrayers.length === 1 ? 'صلاة قبل بداية العذر' : 'صلوات قبل بداية العذر'
     };
     await tx.objectStore('prayerEvents').put(ev);
     createdPrayerId = ev.id;

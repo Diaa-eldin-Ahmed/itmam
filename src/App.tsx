@@ -34,7 +34,7 @@ import {
   addFastingEvent,
   addPrayerEvent,
   adjustFastingBalance,
-  adjustPrayerBalance,
+  adjustPrayerCounts,
   completeExcusePeriod,
   deleteFastingEvent,
   deletePrayerEvent,
@@ -233,7 +233,7 @@ export function App() {
 
   const handleCompleteOnboarding = async (payload: {
     focusMode: FocusMode;
-    prayerDays: number;
+    prayerCounts: Partial<Record<PrayerKey, number>>;
     fastingDays: number;
   }) => {
     const nextSettings: AppSettings = {
@@ -241,7 +241,7 @@ export function App() {
       focusMode: payload.focusMode,
       onboardingDone: true
     };
-    await initializeBalances(payload.prayerDays, payload.fastingDays, nextSettings);
+    await initializeBalances(payload.prayerCounts, payload.fastingDays, nextSettings);
     if (payload.focusMode === 'fasts') setHomeMode('fasts');
     else setHomeMode('prayers');
     await refreshData();
@@ -324,7 +324,7 @@ export function App() {
   const handleStartExcuse = async (payload: {
     totalDays: number;
     isRamadan: boolean;
-    firstDayMissedPrayer: PrayerKey | null;
+    firstDayMissedPrayers: PrayerKey[];
   }) => {
     const next: AppSettings = {
       ...settings,
@@ -333,7 +333,7 @@ export function App() {
         startDayKey: getLocalDayKey(),
         totalDays: payload.totalDays,
         isRamadan: payload.isRamadan,
-        firstDayMissedPrayer: payload.firstDayMissedPrayer,
+        firstDayMissedPrayers: payload.firstDayMissedPrayers,
         createdAt: new Date().toISOString()
       }
     };
@@ -377,9 +377,12 @@ export function App() {
     });
   };
 
-  const handleSaveBalance = async (targetPrayers: number, targetFasts: number) => {
+  const handleSaveBalance = async (
+    targetPrayerCounts: Partial<Record<PrayerKey, number>>,
+    targetFasts: number
+  ) => {
     if (settings.focusMode !== 'fasts') {
-      await adjustPrayerBalance(targetPrayers, settings.includeWitr);
+      await adjustPrayerCounts(targetPrayerCounts, settings.includeWitr);
     }
     if (settings.focusMode !== 'prayers') {
       await adjustFastingBalance(targetFasts);
@@ -486,6 +489,7 @@ export function App() {
         <OnboardingView
           step={onboardStep}
           focusMode={settings.focusMode}
+          includeWitr={settings.includeWitr}
           onStepChange={setOnboardStep}
           onFocusModeChange={(mode) => setSettings((prev) => ({ ...prev, focusMode: mode }))}
           onComplete={(payload) => void handleCompleteOnboarding(payload)}
@@ -610,7 +614,8 @@ export function App() {
       {showBalanceSheet && (
         <BalanceSheet
           focusMode={settings.focusMode}
-          currentPrayerDays={prayerSummary.remainingDays}
+          includeWitr={settings.includeWitr}
+          currentPrayerCounts={prayerSummary.remainingByPrayer}
           currentFastingDays={fastingSummary.remainingDays}
           onClose={() => setShowBalanceSheet(false)}
           onSave={(p, f) => void handleSaveBalance(p, f)}

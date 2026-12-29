@@ -26,18 +26,20 @@ function describePrayerEvent(ev: PrayerEvent): { title: string; badge: string } 
   const total = entries.reduce((sum, [, n]) => sum + Math.abs(n), 0);
 
   if (ev.kind === 'initial') {
-    const days = entries[0]?.[1] ?? 0;
-    return { title: 'الرصيد المبدئي للصلوات', badge: `${days} يوم` };
+    if (entries.length === 1 && entries[0]) {
+      return { title: `رصيد مبدئي (${PRAYER_LABELS[entries[0][0]]})`, badge: `${Math.abs(entries[0][1])}` };
+    }
+    return { title: 'الرصيد المبدئي للصلوات', badge: `${total} صلاة` };
   }
   if (ev.kind === 'adjust') {
     return { title: ev.note ?? 'تعديل رصيد الصلوات', badge: 'تعديل' };
   }
   if (ev.kind === 'missed') {
-    const first = entries[0];
-    if (first) {
+    if (entries.length > 0) {
+      const names = entries.map(([key]) => PRAYER_LABELS[key]).join('، ');
       return {
-        title: `صلاة قبل بداية العذر (${PRAYER_LABELS[first[0]]})`,
-        badge: `+${first[1]}`
+        title: entries.length === 1 ? `صلاة قبل بداية العذر (${names})` : `صلوات قبل بداية العذر (${names})`,
+        badge: `+${total}`
       };
     }
     return { title: ev.note ?? 'صلوات مضافة', badge: `+${total}` };

@@ -9,24 +9,23 @@ interface ExcuseSheetProps {
   onSave: (payload: {
     totalDays: number;
     isRamadan: boolean;
-    firstDayMissedPrayer: PrayerKey | null;
+    firstDayMissedPrayers: PrayerKey[];
   }) => void;
 }
 
-const FIRST_DAY_OPTIONS: readonly (PrayerKey | null)[] = [
-  null,
-  'fajr',
-  'dhuhr',
-  'asr',
-  'maghrib',
-  'isha'
-];
+const PRAYER_OPTIONS: readonly PrayerKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
 export function ExcuseSheet({ onClose, onSave }: ExcuseSheetProps) {
   const hijri = getHijriInfo();
   const [totalDays, setTotalDays] = useState(5);
   const [isRamadan, setIsRamadan] = useState(hijri.isRamadan);
-  const [firstPrayer, setFirstPrayer] = useState<PrayerKey | null>(null);
+  const [selectedPrayers, setSelectedPrayers] = useState<PrayerKey[]>([]);
+
+  const togglePrayer = (key: PrayerKey) => {
+    setSelectedPrayers((prev) =>
+      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
+    );
+  };
 
   return (
     <BottomSheet title="تسجيل أيام العذر" onClose={onClose}>
@@ -81,21 +80,35 @@ export function ExcuseSheet({ onClose, onSave }: ExcuseSheetProps) {
         />
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        <span style={{ fontSize: '13.5px', fontWeight: 600 }}>
-          أول صلاة لم تُصلَّ قبل البداية (اختياري)
-        </span>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          <span style={{ fontSize: '13.5px', fontWeight: 600 }}>
+            الصلوات التي لم تُصلَّ قبل البداية (اختياري)
+          </span>
+          <span style={{ fontSize: '11.5px', color: 'var(--muted)' }}>
+            حدّدي صلاة أو أكثر إن دخل وقتها قبل العذر ولم تُصلِّها
+          </span>
+        </div>
         <div class="prayer-pick-grid">
-          {FIRST_DAY_OPTIONS.map((opt) => {
-            const active = firstPrayer === opt;
+          <button
+            type="button"
+            class={`prayer-pick-chip ${selectedPrayers.length === 0 ? 'active' : ''}`}
+            onClick={() => setSelectedPrayers([])}
+          >
+            <span>لا يوجد</span>
+            {selectedPrayers.length === 0 && <Check size={14} strokeWidth={2.5} />}
+          </button>
+          {PRAYER_OPTIONS.map((opt) => {
+            const active = selectedPrayers.includes(opt);
             return (
               <button
-                key={opt ?? 'none'}
+                key={opt}
                 type="button"
                 class={`prayer-pick-chip ${active ? 'active' : ''}`}
-                onClick={() => setFirstPrayer(opt)}
+                aria-pressed={active}
+                onClick={() => togglePrayer(opt)}
               >
-                <span>{opt === null ? 'لا يوجد' : PRAYER_LABELS[opt]}</span>
+                <span>{PRAYER_LABELS[opt]}</span>
                 {active && <Check size={14} strokeWidth={2.5} />}
               </button>
             );
@@ -110,7 +123,7 @@ export function ExcuseSheet({ onClose, onSave }: ExcuseSheetProps) {
           onSave({
             totalDays,
             isRamadan,
-            firstDayMissedPrayer: firstPrayer
+            firstDayMissedPrayers: selectedPrayers
           })
         }
       >
